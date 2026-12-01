@@ -284,11 +284,15 @@ for (let i = 0; i < 18; i++) makeEnemy(i);
 
 const keys = {};
 let running = false;
+let inputMode = "keyboard";
+const touchMove = { x: 0, z: 0 };
 let attackTime = 0;
 let skillTime = 0;
 let invincible = 0;
 const clock = new THREE.Clock();
 const cameraOrbit = { yaw: 0, pitch: 0.55, distance: 148, dragging: false, lastX: 0, lastY: 0 };
+const cameraPointers = new Map();
+let pinchDistance = null;
 
 function startGame() {
   document.getElementById("start").classList.add("hidden");
@@ -298,16 +302,23 @@ function startGame() {
 
 function updatePlayer(dt) {
   let dx = 0, dz = 0;
-  if (keys.w || keys.arrowup) dz -= 1;
-  if (keys.s || keys.arrowdown) dz += 1;
-  if (keys.a || keys.arrowleft) dx -= 1;
-  if (keys.d || keys.arrowright) dx += 1;
-  const moving = dx !== 0 || dz !== 0;
+  if (inputMode === "touch") {
+    dx = touchMove.x;
+    dz = touchMove.z;
+  } else {
+    if (keys.w || keys.arrowup) dz -= 1;
+    if (keys.s || keys.arrowdown) dz += 1;
+    if (keys.a || keys.arrowleft) dx -= 1;
+    if (keys.d || keys.arrowright) dx += 1;
+  }
+  const magnitude = Math.hypot(dx, dz);
+  const strength = Math.min(1, magnitude);
+  const moving = strength > 0.08;
   if (moving) {
-    const len = Math.hypot(dx, dz);
-    dx /= len; dz /= len;
+    dx /= magnitude;
+    dz /= magnitude;
     const dashing = keys.shift && playerState.stamina > 2;
-    const speed = dashing ? 58 : 36;
+    const speed = (dashing ? 58 : 36) * strength;
     if (dashing) playerState.stamina = Math.max(0, playerState.stamina - dt * 24);
     playerState.x += dx * speed * dt;
     playerState.z += dz * speed * dt;
@@ -443,6 +454,29 @@ function updateCamera(dt) {
   camera.lookAt(target.x, target.y + 7, target.z);
 }
 
+function setInputMode(mode) {
+  inputMode = mode;
+  for (const key of Object.keys(keys)) keys[key] = false;
+  touchMove.x = 0;
+  touchMove.z = 0;
+  stickPointerId = null;
+  stickKnob.style.transform = "translate(0, 0)";
+  document.body.classList.toggle("touch-mode", mode === "touch");
+  const button = document.getElementById("inputModeBtn");
+  button.textContent = mode === "touch" ? "操作: タッチ" : "操作: キーボード";
+  button.setAttribute("aria-pressed", String(mode === "touch"));
+  document.getElementById("attackBtn").textContent = mode === "touch" ? "攻撃" : "Z";
+  document.getElementById("skillBtn").textContent = mode === "touch" ? "スキル" : "X";
+  document.getElementById("dashBtn").textContent = mode === "touch" ? "ダッシュ" : "Shift";
+  document.getElementById("interactBtn").textContent = mode === "touch" ? "会話" : "E";
+}
+
+function interact() {
+  if (player.position.distanceTo(npc.position) < 55) {
+    showToast("星巡りの少女：「風が囁いているわ。丘の上で耳をすませて」");
+  }
+}
+
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.033);
@@ -461,13 +495,42 @@ addEventListener("resize", () => {
 });
 canvas.addEventListener("contextmenu", (event) => event.preventDefault());
 canvas.addEventListener("pointerdown", (event) => {
+  const isTouchCamera = inputMode === "touch" && event.pointerType === "touch";
+  if (isTouchCamera) {
+    cameraPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    canvas.setPointerCapture(event.pointerId);
+    if (cameraPointers.size === 2) {
+      const [a, b] = cameraPointers.values();
+      pinchDistance = Math.hypot(a.x - b.x, a.y - b.y);
+      cameraOrbit.dragging = false;
+    } else {
+      cameraOrbit.dragging = true;
+      cameraOrbit.lastX = event.clientX;
+      cameraOrbit.lastY = event.clientY;
+    }
+    event.preventDefault();
+    return;
+  }
   if (event.button !== 2) return;
   cameraOrbit.dragging = true;
   cameraOrbit.lastX = event.clientX;
   cameraOrbit.lastY = event.clientY;
+  event.preventDefault();
   canvas.setPointerCapture(event.pointerId);
 });
 canvas.addEventListener("pointermove", (event) => {
+  if (cameraPointers.has(event.pointerId)) {
+    cameraPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (cameraPointers.size >= 2) {
+      const [a, b] = cameraPointers.values();
+      const distance = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinchDistance !== null) {
+        cameraOrbit.distance = THREE.MathUtils.clamp(cameraOrbit.distance + (pinchDistance - distance) * 0.2, 35, 260);
+      }
+      pinchDistance = distance;
+      return;
+    }
+  }
   if (!cameraOrbit.dragging) return;
   const dx = event.clientX - cameraOrbit.lastX;
   const dy = event.clientY - cameraOrbit.lastY;
@@ -476,13 +539,26 @@ canvas.addEventListener("pointermove", (event) => {
   cameraOrbit.yaw -= dx * 0.005;
   cameraOrbit.pitch = THREE.MathUtils.clamp(cameraOrbit.pitch + dy * 0.004, 0.12, 1.15);
 });
-canvas.addEventListener("pointerup", () => cameraOrbit.dragging = false);
-canvas.addEventListener("pointercancel", () => cameraOrbit.dragging = false);
+function releaseCameraPointer(event) {
+  cameraPointers.delete(event.pointerId);
+  pinchDistance = null;
+  if (cameraPointers.size === 1) {
+    const [pointer] = cameraPointers.values();
+    cameraOrbit.lastX = pointer.x;
+    cameraOrbit.lastY = pointer.y;
+    cameraOrbit.dragging = true;
+  } else {
+    cameraOrbit.dragging = false;
+  }
+}
+canvas.addEventListener("pointerup", releaseCameraPointer);
+canvas.addEventListener("pointercancel", releaseCameraPointer);
 canvas.addEventListener("wheel", (event) => {
   event.preventDefault();
   cameraOrbit.distance = THREE.MathUtils.clamp(cameraOrbit.distance + event.deltaY * 0.12, 35, 260);
 }, { passive: false });
 addEventListener("keydown", (event) => {
+  if (inputMode !== "keyboard") return;
   keys[event.key.toLowerCase()] = true;
   const key = event.key.toLowerCase();
   if (["w", "a", "s", "d", "arrowup", "arrowleft", "arrowdown", "arrowright", "shift"].includes(key)) {
@@ -491,28 +567,74 @@ addEventListener("keydown", (event) => {
   }
   if (key === "z") attack();
   if (key === "x") skill();
-  if (key === "e" && player.position.distanceTo(npc.position) < 55) {
-    showToast("星巡りの少女：「風が囁いているわ。丘の上で耳をすませて」");
-  }
+  if (key === "e") interact();
 });
-addEventListener("keyup", (event) => keys[event.key.toLowerCase()] = false);
-document.getElementById("attackBtn").addEventListener("pointerdown", attack);
-document.getElementById("skillBtn").addEventListener("pointerdown", skill);
-document.getElementById("dashBtn").addEventListener("pointerdown", () => keys.shift = true);
-document.getElementById("dashBtn").addEventListener("pointerup", () => keys.shift = false);
-document.querySelectorAll(".move-pad button").forEach((button) => {
-  const key = button.dataset.key;
-  button.addEventListener("pointerdown", (event) => {
-    event.preventDefault();
-    if (!running) startGame();
-    keys[key] = true;
-    button.setPointerCapture(event.pointerId);
-  });
-  const release = () => keys[key] = false;
-  button.addEventListener("pointerup", release);
-  button.addEventListener("pointercancel", release);
-  button.addEventListener("lostpointercapture", release);
+addEventListener("keyup", (event) => {
+  if (inputMode === "keyboard") keys[event.key.toLowerCase()] = false;
 });
+document.getElementById("inputModeBtn").addEventListener("click", () => {
+  setInputMode(inputMode === "keyboard" ? "touch" : "keyboard");
+});
+document.getElementById("attackBtn").addEventListener("pointerdown", () => {
+  if (inputMode === "touch") attack();
+});
+document.getElementById("skillBtn").addEventListener("pointerdown", () => {
+  if (inputMode === "touch") skill();
+});
+document.getElementById("dashBtn").addEventListener("pointerdown", (event) => {
+  if (inputMode !== "touch") return;
+  event.preventDefault();
+  keys.shift = true;
+  event.currentTarget.setPointerCapture(event.pointerId);
+});
+const releaseDash = () => keys.shift = false;
+document.getElementById("dashBtn").addEventListener("pointerup", releaseDash);
+document.getElementById("dashBtn").addEventListener("pointercancel", releaseDash);
+document.getElementById("dashBtn").addEventListener("lostpointercapture", releaseDash);
+document.getElementById("interactBtn").addEventListener("pointerdown", () => {
+  if (inputMode === "touch") interact();
+});
+const moveStick = document.getElementById("moveStick");
+const stickBase = moveStick.querySelector(".stick-base");
+const stickKnob = document.getElementById("stickKnob");
+let stickPointerId = null;
+function updateStick(event) {
+  const rect = stickBase.getBoundingClientRect();
+  const centerX = rect.left + rect.width / 2;
+  const centerY = rect.top + rect.height / 2;
+  const maxRadius = rect.width * 0.34;
+  const dx = event.clientX - centerX;
+  const dy = event.clientY - centerY;
+  const distance = Math.hypot(dx, dy);
+  const scale = distance > maxRadius ? maxRadius / distance : 1;
+  const stickX = dx * scale;
+  const stickY = dy * scale;
+  touchMove.x = stickX / maxRadius;
+  touchMove.z = stickY / maxRadius;
+  stickKnob.style.transform = `translate(${stickX}px, ${stickY}px)`;
+}
+function releaseStick(event) {
+  if (event.pointerId !== stickPointerId) return;
+  stickPointerId = null;
+  touchMove.x = 0;
+  touchMove.z = 0;
+  stickKnob.style.transform = "translate(0, 0)";
+}
+stickBase.addEventListener("pointerdown", (event) => {
+  if (inputMode !== "touch") return;
+  event.preventDefault();
+  if (!running) startGame();
+  stickPointerId = event.pointerId;
+  stickBase.setPointerCapture(event.pointerId);
+  updateStick(event);
+});
+stickBase.addEventListener("pointermove", (event) => {
+  if (inputMode === "touch" && event.pointerId === stickPointerId) updateStick(event);
+});
+stickBase.addEventListener("pointerup", releaseStick);
+stickBase.addEventListener("pointercancel", releaseStick);
+stickBase.addEventListener("lostpointercapture", releaseStick);
+if (matchMedia("(pointer: coarse)").matches) setInputMode("touch");
 document.getElementById("startBtn").addEventListener("click", () => {
   startGame();
 });

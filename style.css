@@ -4,7 +4,7 @@
 * { box-sizing: border-box; }
 html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #7fbbd1; }
 body { font-family: "Noto Sans JP", sans-serif; color: white; user-select: none; }
-canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; }
+canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
 #vignette { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 110px rgba(35, 58, 73, .28); }
 
 #hud { position: fixed; inset: 0; pointer-events: none; transition: opacity .5s; }
@@ -18,6 +18,7 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; }
 #minimap { width: 180px; height: 180px; border-radius: 50%; background: rgba(48, 82, 91, .12); filter: drop-shadow(0 3px 10px rgba(24, 54, 67, .25)); }
 .compass { position: absolute; z-index: 2; top: -2px; left: 50%; width: 130px; transform: translateX(-50%); display: flex; justify-content: space-between; font-size: 10px; text-shadow: 0 1px 4px #46616d; }
 .compass b { color: var(--gold); }
+.input-mode { position: absolute; top: 190px; right: 0; pointer-events: auto; padding: 8px 12px; border: 1px solid rgba(255,255,255,.55); border-radius: 18px; color: white; background: rgba(55,82,92,.48); backdrop-filter: blur(5px); font: 500 11px "Noto Sans JP"; cursor: pointer; white-space: nowrap; }
 
 .bottom-left { position: absolute; left: 36px; bottom: 28px; display: flex; align-items: end; gap: 12px; }
 .bars { width: 220px; display: grid; gap: 7px; }
@@ -33,6 +34,19 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; }
 .skills { display: flex; gap: 8px; }
 .skills button { pointer-events: auto; width: 50px; height: 50px; border: 1px solid rgba(255,255,255,.65); border-radius: 50%; color: white; background: rgba(55,82,92,.48); backdrop-filter: blur(5px); font: 700 13px "Noto Sans JP"; cursor: pointer; box-shadow: 0 3px 10px rgba(40,72,82,.22); }
 .skills button:active { transform: scale(.93); }
+#interactBtn { display: none; }
+.touch-mode .move-stick { display: flex; }
+.touch-mode .skills button { width: 58px; height: 58px; font-size: 11px; }
+.touch-mode #attackBtn { font-size: 12px; }
+.touch-mode #skillBtn { background: rgba(75,139,160,.68); }
+.touch-mode #dashBtn { background: rgba(77,131,109,.62); }
+.touch-mode #interactBtn { display: block; background: rgba(155,127,82,.65); }
+.touch-prompt { display: none; }
+.touch-mode .keyboard-prompt { display: none; }
+.touch-mode .touch-prompt { display: inline; }
+body:not(.touch-mode) .move-stick,
+body:not(.touch-mode) .skills { display: none; }
+body.touch-mode .input-mode { background: rgba(55,132,142,.76); }
 
 #interaction { position: fixed; left: 50%; bottom: 18%; transform: translate(-50%, 12px); opacity: 0; padding: 9px 16px; border-radius: 20px; background: rgba(36,58,65,.72); backdrop-filter: blur(7px); font-size: 13px; transition: .2s; }
 #interaction.show { opacity: 1; transform: translate(-50%, 0); }
@@ -51,33 +65,56 @@ kbd { display: inline-grid; width: 22px; height: 22px; place-items: center; marg
 #startBtn:hover { background: rgba(99,162,176,.78); }
 .controls { margin-top: 22px; font-size: 11px; color: rgba(240,250,250,.75); }
 
-.move-pad {
+.move-stick {
   position: fixed;
   left: 28px;
-  bottom: 112px;
+  bottom: 84px;
+  width: 140px;
+  height: 150px;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  pointer-events: none;
+  z-index: 5;
+  color: rgba(255,255,255,.82);
+  font-size: 11px;
+  text-shadow: 0 1px 5px rgba(30,55,62,.7);
+}
+.stick-base {
+  position: relative;
   width: 132px;
   height: 132px;
   display: grid;
-  grid-template-columns: repeat(3, 44px);
-  grid-template-rows: repeat(3, 44px);
-  pointer-events: none;
-  z-index: 5;
-}
-.move-pad button {
-  pointer-events: auto;
-  border: 1px solid rgba(255,255,255,.45);
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.46);
   border-radius: 50%;
-  background: rgba(55,82,92,.38);
-  color: white;
-  font-size: 18px;
-  backdrop-filter: blur(5px);
+  background: radial-gradient(circle, rgba(255,255,255,.13), rgba(39,69,77,.42));
+  box-shadow: inset 0 0 18px rgba(255,255,255,.12), 0 3px 12px rgba(27,56,66,.22);
+  backdrop-filter: blur(4px);
+  pointer-events: auto;
   touch-action: none;
 }
-.move-pad .up { grid-column: 2; }
-.move-pad .left { grid-column: 1; grid-row: 2; }
-.move-pad .down { grid-column: 2; grid-row: 3; }
-.move-pad .right { grid-column: 3; grid-row: 2; }
-
-@media (pointer: fine) and (min-width: 900px) {
-  .move-pad { opacity: .55; }
+.stick-knob {
+  width: 50px;
+  height: 50px;
+  border: 1px solid rgba(255,255,255,.75);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(226,255,255,.9), rgba(104,169,181,.68) 56%, rgba(48,91,105,.72));
+  box-shadow: 0 2px 9px rgba(28,55,64,.32);
+  pointer-events: none;
+}
+.move-stick:active .stick-knob {
+  background: radial-gradient(circle at 35% 30%, rgba(239,255,255,.98), rgba(126,199,210,.82) 56%, rgba(48,91,105,.82));
+}
+@media (max-width: 600px) {
+  .top-left { left: 16px; top: 16px; }
+  .top-right { right: 12px; top: 10px; transform: scale(.82); transform-origin: top right; }
+  .input-mode { top: 166px; }
+  .bottom-left { left: 16px; bottom: 18px; }
+  .bottom-right { right: 14px; bottom: 18px; gap: 7px; }
+  .bars { width: 150px; }
+  .move-stick { left: 8px; bottom: 82px; transform: scale(.88); transform-origin: bottom left; }
+  .touch-mode .skills button { width: 48px; height: 48px; }
+  .element { display: none; }
 }
