@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>エーテリア大陸</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+
+    <div id="vignette"></div>
+    <div id="hud">
+      <div class="top-left">
+        <div id="region" class="region">風の高原</div>
+        <div class="quest">
+          <div class="quest-title" id="questTitle">星のしずくを探せ</div>
+          <div class="quest-progress" id="questProgress">しずく 0 / 5</div>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <div class="compass" id="compass">
+          <span>W</span><b id="compassDir">N</b><span>E</span>
+        </div>
+        <canvas id="minimap" width="180" height="180"></canvas>
+      </div>
+
+      <div class="bottom-left">
+        <div class="bars">
+          <div class="bar hp"><i id="hpBar"></i></div>
+          <div class="bar stamina"><i id="staminaBar"></i></div>
+        </div>
+        <div class="level"><span id="level">Lv. 12</span></div>
+      </div>
+
+      <div class="bottom-right">
+        <div class="element">
+          <span class="element-icon">✦</span>
+          <span>風元素</span>
+        </div>
+        <div class="skills">
+          <button id="attackBtn" title="通常攻撃">Z</button>
+          <button id="skillBtn" title="元素スキル">X</button>
+          <button id="dashBtn" title="ダッシュ">Shift</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="interaction">近づいて話す <kbd>E</kbd></div>
+    <div id="toast"></div>
+
+    <div id="start">
+      <div class="start-card">
+        <div class="crest">✦</div>
+        <p class="eyebrow">空に届く旅路へ</p>
+        <h1>エーテリア大陸</h1>
+        <p>風の平原を駆け、星のしずくを集めよう。</p>
+        <button id="startBtn">旅に出る</button>
+        <div class="controls">WASD 移動　　Shift ダッシュ　　Z 攻撃　　X 元素スキル　　E 会話</div>
+      </div>
+    </div>
+
+    <script type="module" src="game.js"></script>
+  </body>
+</html>

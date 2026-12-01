@@ -1,0 +1,25 @@
+{
+  "name": "game",
+  "version": "1.0.0",
+  "description": "",
+  "main": "game.js",
+  "scripts": {
+    "start": "python3 -m http.server 4173",
+    "test": "node --check game.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mistosuu-cmyk/game.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/mistosuu-cmyk/game/issues"
+  },
+  "homepage": "https://github.com/mistosuu-cmyk/game#readme",
+  "dependencies": {
+    "three": "^0.187.0"
+  }
+}
