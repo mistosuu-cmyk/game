@@ -469,7 +469,7 @@ function setInputMode(mode) {
   stickKnob.style.transform = "translate(0, 0)";
   document.body.classList.toggle("touch-mode", mode === "touch");
   const button = document.getElementById("inputModeBtn");
-  button.textContent = mode === "touch" ? "操作: タッチ" : "操作: キーボード";
+  button.textContent = mode === "touch" ? "操作: タッチ (V)" : "操作: キーボード (V)";
   button.setAttribute("aria-pressed", String(mode === "touch"));
   document.getElementById("attackBtn").textContent = mode === "touch" ? "攻撃" : "Z";
   document.getElementById("skillBtn").textContent = mode === "touch" ? "スキル" : "X";
@@ -564,9 +564,14 @@ canvas.addEventListener("wheel", (event) => {
   cameraOrbit.distance = THREE.MathUtils.clamp(cameraOrbit.distance + event.deltaY * 0.12, 35, 260);
 }, { passive: false });
 addEventListener("keydown", (event) => {
-  if (inputMode !== "keyboard") return;
-  keys[event.key.toLowerCase()] = true;
   const key = event.key.toLowerCase();
+  if (key === "v" && !event.repeat) {
+    event.preventDefault();
+    setInputMode(inputMode === "keyboard" ? "touch" : "keyboard");
+    return;
+  }
+  if (inputMode !== "keyboard") return;
+  keys[key] = true;
   if (["w", "a", "s", "d", "arrowup", "arrowleft", "arrowdown", "arrowright", "shift"].includes(key)) {
     event.preventDefault();
     if (!running) startGame();
