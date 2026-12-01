@@ -7,7 +7,7 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilToneMapping;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 
 const scene = new THREE.Scene();
@@ -175,36 +175,96 @@ for (let i = 0; i < 12; i++) {
 
 // Player
 const player = new THREE.Group();
-const body = new THREE.Mesh(
-  new THREE.CapsuleGeometry(5, 10, 5, 10),
-  new THREE.MeshStandardMaterial({ color: "#f2f0dc", roughness: 0.7 })
-);
-body.position.y = 15;
-body.castShadow = true;
-player.add(body);
-const cloak = new THREE.Mesh(
-  new THREE.ConeGeometry(8, 18, 8),
-  new THREE.MeshStandardMaterial({ color: "#68a8ba", roughness: 0.8 })
-);
-cloak.position.set(0, 5, 0);
-cloak.castShadow = true;
-player.add(cloak);
-const head = new THREE.Mesh(
-  new THREE.SphereGeometry(5.5, 12, 8),
-  new THREE.MeshStandardMaterial({ color: "#efd8b4", roughness: 0.8 })
-);
-head.position.y = 29;
-head.castShadow = true;
-player.add(head);
-const hair = new THREE.Mesh(
-  new THREE.SphereGeometry(6, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55),
-  new THREE.MeshStandardMaterial({ color: "#72566e", roughness: 0.9 })
-);
-hair.position.y = 31;
-player.add(hair);
+const playerRig = new THREE.Group();
+player.add(playerRig);
+const characterMaterials = {
+  skin: new THREE.MeshStandardMaterial({ color: "#f0cbaa", roughness: 0.82 }),
+  hair: new THREE.MeshStandardMaterial({ color: "#56445f", roughness: 0.76 }),
+  hairLight: new THREE.MeshStandardMaterial({ color: "#80627d", roughness: 0.8 }),
+  coat: new THREE.MeshStandardMaterial({ color: "#e8e4d3", roughness: 0.82 }),
+  blue: new THREE.MeshStandardMaterial({ color: "#4b8fa6", roughness: 0.76 }),
+  blueLight: new THREE.MeshStandardMaterial({ color: "#78bdc8", roughness: 0.72 }),
+  gold: new THREE.MeshStandardMaterial({ color: "#e6bc69", metalness: 0.45, roughness: 0.38 }),
+  leather: new THREE.MeshStandardMaterial({ color: "#624d50", roughness: 0.9 }),
+  eye: new THREE.MeshStandardMaterial({ color: "#47384f", roughness: 0.42 }),
+  white: new THREE.MeshStandardMaterial({ color: "#fff8e6", roughness: 0.45 })
+};
+function characterPart(parent, geometry, material, position, rotation = null) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(...position);
+  if (rotation) mesh.rotation.set(...rotation);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+// Layered coat and cape
+characterPart(playerRig, new THREE.CylinderGeometry(3.2, 8.5, 18, 9), characterMaterials.blue, [0, 17, -2]);
+characterPart(playerRig, new THREE.CapsuleGeometry(5.2, 8, 5, 10), characterMaterials.coat, [0, 26, 0]);
+characterPart(playerRig, new THREE.CylinderGeometry(4.4, 8.8, 2, 9), characterMaterials.gold, [0, 8.5, -2]);
+characterPart(playerRig, new THREE.CylinderGeometry(4.8, 4.8, 1.2, 12), characterMaterials.leather, [0, 20, 0]);
+characterPart(playerRig, new THREE.BoxGeometry(2.4, 2.4, 1.2), characterMaterials.gold, [0, 20, 4.8]);
+const cape = new THREE.Group();
+cape.position.set(0, 29, -3.4);
+playerRig.add(cape);
+characterPart(cape, new THREE.CylinderGeometry(2.6, 9, 23, 8), characterMaterials.blue, [0, -11, -1]);
+characterPart(cape, new THREE.ConeGeometry(9, 7, 8), characterMaterials.blueLight, [0, -23, -1]);
+
+// Arms, cuffs, and gloves
+const leftArm = new THREE.Group();
+leftArm.position.set(-5.4, 29, 0);
+playerRig.add(leftArm);
+const rightArm = new THREE.Group();
+rightArm.position.set(5.4, 29, 0);
+playerRig.add(rightArm);
+for (const [arm, sign] of [[leftArm, -1], [rightArm, 1]]) {
+  characterPart(arm, new THREE.CapsuleGeometry(2.1, 6, 4, 8), characterMaterials.coat, [sign * 0.7, -4.8, 0], [0, 0, -sign * 0.08]);
+  characterPart(arm, new THREE.CylinderGeometry(1.8, 1.9, 2, 8), characterMaterials.blueLight, [sign * 0.7, -8.5, 0]);
+  characterPart(arm, new THREE.SphereGeometry(1.9, 9, 7), characterMaterials.leather, [sign * 0.7, -10.3, 0.4]);
+}
+characterPart(playerRig, new THREE.SphereGeometry(6.3, 10, 7), characterMaterials.blueLight, [0, 30, -0.5], [0, 0, Math.PI]);
+characterPart(playerRig, new THREE.SphereGeometry(1.2, 8, 6), characterMaterials.gold, [0, 29, 5.3]);
+
+// Articulated legs and boots
+const leftLeg = new THREE.Group();
+leftLeg.position.set(-2.6, 12, 0);
+playerRig.add(leftLeg);
+const rightLeg = new THREE.Group();
+rightLeg.position.set(2.6, 12, 0);
+playerRig.add(rightLeg);
+for (const leg of [leftLeg, rightLeg]) {
+  characterPart(leg, new THREE.CapsuleGeometry(1.9, 7, 4, 8), characterMaterials.coat, [0, -3.5, 0]);
+  characterPart(leg, new THREE.CylinderGeometry(2.2, 2.1, 2.5, 8), characterMaterials.leather, [0, -8.3, 0]);
+  characterPart(leg, new THREE.CapsuleGeometry(2, 2.5, 3, 7), characterMaterials.leather, [0, -10.2, 1.3], [0.2, 0, 0]);
+  characterPart(leg, new THREE.BoxGeometry(4.4, 0.8, 4.8), characterMaterials.gold, [0, -11.2, 1]);
+}
+
+// Face, eyes, fringe, and long side locks
+characterPart(playerRig, new THREE.CylinderGeometry(1.8, 2, 3.2, 8), characterMaterials.skin, [0, 34, 0]);
+const head = new THREE.Group();
+head.position.set(0, 40, 0);
+playerRig.add(head);
+characterPart(head, new THREE.SphereGeometry(5.3, 16, 12), characterMaterials.skin, [0, 0, 0]);
+characterPart(head, new THREE.SphereGeometry(5.6, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.54), characterMaterials.hair, [0, 1.8, -0.1]);
+characterPart(head, new THREE.SphereGeometry(2.7, 10, 7), characterMaterials.hairLight, [0, 3.9, 3]);
+for (const side of [-1, 1]) {
+  characterPart(head, new THREE.SphereGeometry(0.65, 8, 6), characterMaterials.white, [side * 2.05, -0.65, 4.62]);
+  characterPart(head, new THREE.SphereGeometry(0.38, 8, 6), characterMaterials.eye, [side * 2.05, -0.68, 5.12]);
+  characterPart(head, new THREE.SphereGeometry(0.13, 6, 5), characterMaterials.white, [side * 2.15, -0.48, 5.38]);
+  const lock = characterPart(head, new THREE.CapsuleGeometry(1.25, 6, 4, 8), side < 0 ? characterMaterials.hairLight : characterMaterials.hair, [side * 4.1, -3.2, 0.5]);
+  lock.rotation.z = side * -0.12;
+}
+characterPart(head, new THREE.ConeGeometry(1.3, 3.4, 5), characterMaterials.hairLight, [-1.6, 4.2, 2.2], [0.1, 0, -0.35]);
+characterPart(head, new THREE.ConeGeometry(1.5, 3.8, 5), characterMaterials.hair, [1.4, 4, 2.3], [0.1, 0, 0.32]);
+const ponytail = characterPart(head, new THREE.CapsuleGeometry(2.2, 9, 4, 8), characterMaterials.hair, [0, -4.4, -4]);
+ponytail.rotation.x = -0.42;
+characterPart(head, new THREE.TorusGeometry(2.3, 0.55, 6, 10), characterMaterials.gold, [0, -0.4, -4.5]);
+
 scene.add(player);
 
 const playerState = { x: 0, z: 0, angle: 0, hp: 100, stamina: 100, collected: 0 };
+const characterMotion = { phase: 0 };
 
 const playerShadow = new THREE.Mesh(
   new THREE.CircleGeometry(11, 24),
@@ -337,6 +397,17 @@ function updatePlayer(dt) {
   const y = terrainHeight(playerState.x, playerState.z);
   player.position.set(playerState.x, y, playerState.z);
   player.rotation.y = playerState.angle;
+  if (moving) characterMotion.phase += dt * (keys.shift ? 13 : 8) * strength;
+  const stride = moving ? Math.sin(characterMotion.phase) * 0.62 * strength : 0;
+  leftLeg.rotation.x = stride;
+  rightLeg.rotation.x = -stride;
+  leftArm.rotation.x = -stride * 0.8;
+  rightArm.rotation.x = stride * 0.8;
+  playerRig.position.y = moving
+    ? Math.abs(Math.sin(characterMotion.phase * 2)) * strength * 0.8
+    : Math.sin(clock.elapsedTime * 1.8) * 0.25;
+  cape.rotation.x = moving ? -0.06 + Math.abs(stride) * 0.12 : Math.sin(clock.elapsedTime * 1.4) * 0.035;
+  head.rotation.x = moving ? -Math.abs(stride) * 0.05 : Math.sin(clock.elapsedTime * 1.3) * 0.025;
   playerShadow.position.set(playerState.x, y + 0.18, playerState.z);
 
   attackTime = Math.max(0, attackTime - dt);
