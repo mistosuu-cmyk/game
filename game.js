@@ -311,6 +311,12 @@ function updatePlayer(dt) {
     if (keys.a || keys.arrowleft) dx -= 1;
     if (keys.d || keys.arrowright) dx += 1;
   }
+  const inputX = dx;
+  const inputZ = dz;
+  const cosYaw = Math.cos(cameraOrbit.yaw);
+  const sinYaw = Math.sin(cameraOrbit.yaw);
+  dx = inputX * cosYaw + inputZ * sinYaw;
+  dz = -inputX * sinYaw + inputZ * cosYaw;
   const magnitude = Math.hypot(dx, dz);
   const strength = Math.min(1, magnitude);
   const moving = strength > 0.08;
