@@ -206,6 +206,14 @@ scene.add(player);
 
 const playerState = { x: 0, z: 0, angle: 0, hp: 100, stamina: 100, collected: 0 };
 
+const playerShadow = new THREE.Mesh(
+  new THREE.CircleGeometry(11, 24),
+  new THREE.MeshBasicMaterial({ color: "#344b52", transparent: true, opacity: 0.32, depthWrite: false })
+);
+playerShadow.rotation.x = -Math.PI / 2;
+playerShadow.renderOrder = 2;
+scene.add(playerShadow);
+
 function makeCrystal(x, z) {
   const group = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({
@@ -280,6 +288,13 @@ let attackTime = 0;
 let skillTime = 0;
 let invincible = 0;
 const clock = new THREE.Clock();
+const cameraOrbit = { yaw: 0, pitch: 0.55, distance: 148, dragging: false, lastX: 0, lastY: 0 };
+
+function startGame() {
+  document.getElementById("start").classList.add("hidden");
+  running = true;
+  showToast("風の高原へようこそ");
+}
 
 function updatePlayer(dt) {
   let dx = 0, dz = 0;
@@ -292,7 +307,7 @@ function updatePlayer(dt) {
     const len = Math.hypot(dx, dz);
     dx /= len; dz /= len;
     const dashing = keys.shift && playerState.stamina > 2;
-    const speed = dashing ? 52 : 31;
+    const speed = dashing ? 58 : 36;
     if (dashing) playerState.stamina = Math.max(0, playerState.stamina - dt * 24);
     playerState.x += dx * speed * dt;
     playerState.z += dz * speed * dt;
@@ -305,6 +320,7 @@ function updatePlayer(dt) {
   const y = terrainHeight(playerState.x, playerState.z);
   player.position.set(playerState.x, y, playerState.z);
   player.rotation.y = playerState.angle;
+  playerShadow.position.set(playerState.x, y + 0.18, playerState.z);
 
   attackTime = Math.max(0, attackTime - dt);
   skillTime = Math.max(0, skillTime - dt);
@@ -417,13 +433,14 @@ function drawMinimap() {
 
 function updateCamera(dt) {
   const target = player.position.clone();
+  const horizontalDistance = cameraOrbit.distance * Math.cos(cameraOrbit.pitch);
   const desired = target.clone().add(new THREE.Vector3(
-    Math.sin(playerState.angle) * 18,
-    16,
-    Math.cos(playerState.angle) * 18
+    Math.sin(cameraOrbit.yaw) * horizontalDistance,
+    cameraOrbit.distance * Math.sin(cameraOrbit.pitch),
+    Math.cos(cameraOrbit.yaw) * horizontalDistance
   ));
-  camera.position.lerp(desired, 1 - Math.pow(0.001, dt));
-  camera.lookAt(target.x, target.y + 10, target.z);
+  camera.position.lerp(desired, 1 - Math.pow(0.025, dt));
+  camera.lookAt(target.x, target.y + 7, target.z);
 }
 
 function animate() {
@@ -442,9 +459,36 @@ addEventListener("resize", () => {
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
+canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+canvas.addEventListener("pointerdown", (event) => {
+  if (event.button !== 2) return;
+  cameraOrbit.dragging = true;
+  cameraOrbit.lastX = event.clientX;
+  cameraOrbit.lastY = event.clientY;
+  canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener("pointermove", (event) => {
+  if (!cameraOrbit.dragging) return;
+  const dx = event.clientX - cameraOrbit.lastX;
+  const dy = event.clientY - cameraOrbit.lastY;
+  cameraOrbit.lastX = event.clientX;
+  cameraOrbit.lastY = event.clientY;
+  cameraOrbit.yaw -= dx * 0.005;
+  cameraOrbit.pitch = THREE.MathUtils.clamp(cameraOrbit.pitch + dy * 0.004, 0.12, 1.15);
+});
+canvas.addEventListener("pointerup", () => cameraOrbit.dragging = false);
+canvas.addEventListener("pointercancel", () => cameraOrbit.dragging = false);
+canvas.addEventListener("wheel", (event) => {
+  event.preventDefault();
+  cameraOrbit.distance = THREE.MathUtils.clamp(cameraOrbit.distance + event.deltaY * 0.12, 35, 260);
+}, { passive: false });
 addEventListener("keydown", (event) => {
   keys[event.key.toLowerCase()] = true;
   const key = event.key.toLowerCase();
+  if (["w", "a", "s", "d", "arrowup", "arrowleft", "arrowdown", "arrowright", "shift"].includes(key)) {
+    event.preventDefault();
+    if (!running) startGame();
+  }
   if (key === "z") attack();
   if (key === "x") skill();
   if (key === "e" && player.position.distanceTo(npc.position) < 55) {
@@ -456,10 +500,21 @@ document.getElementById("attackBtn").addEventListener("pointerdown", attack);
 document.getElementById("skillBtn").addEventListener("pointerdown", skill);
 document.getElementById("dashBtn").addEventListener("pointerdown", () => keys.shift = true);
 document.getElementById("dashBtn").addEventListener("pointerup", () => keys.shift = false);
+document.querySelectorAll(".move-pad button").forEach((button) => {
+  const key = button.dataset.key;
+  button.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    if (!running) startGame();
+    keys[key] = true;
+    button.setPointerCapture(event.pointerId);
+  });
+  const release = () => keys[key] = false;
+  button.addEventListener("pointerup", release);
+  button.addEventListener("pointercancel", release);
+  button.addEventListener("lostpointercapture", release);
+});
 document.getElementById("startBtn").addEventListener("click", () => {
-  document.getElementById("start").classList.add("hidden");
-  running = true;
-  showToast("風の高原へようこそ");
+  startGame();
 });
 
 let toastTimer;
